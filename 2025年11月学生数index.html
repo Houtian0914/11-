@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学生数据看板</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <!-- 引入SheetJS库用于Excel导出 -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+        }
+        
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+            padding: 20px;
+        }
+        
+        .dashboard-container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: linear-gradient(135deg, #1a6dcc 0%, #0d4d9c 100%);
+            color: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        
+        h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        
+        .description {
+            font-size: 16px;
+            opacity: 0.9;
+            max-width: 800px;
+            margin: 0 auto;
+            line-height: 1.5;
+        }
+        
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(600px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            padding: 20px;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .card-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #1a6dcc;
+        }
+        
+        .download-btn {
+            background: #1a6dcc;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+            margin-left: 10px;
+        }
+        
+        .download-btn:hover {
+            background: #0d4d9c;
+        }
+        
+        .excel-btn {
+            background: #28a745;
+        }
+        
+        .excel-btn:hover {
+            background: #218838;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 400px; /* 增加高度为底部标签腾出空间 */
+            margin-bottom: 15px;
+        }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+        
+        .data-table th {
+            background-color: #f0f5ff;
+            padding: 10px;
+            text-align: left;
+            border-bottom: 2px solid #d0ddf0;
+            color: #1a6dcc;
+        }
+        
+        .data-table td {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .data-table tr:hover {
+            background-color: #f9fbff;
+        }
+        
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .summary-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .summary-card h3 {
+            font-size: 16px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        
+        .summary-card .number {
+            font-size: 32px;
+            font-weight: bold;
+            color: #1a6dcc;
+        }
+        
+        .summary-card .subtitle {
+            font-size: 14px;
+            color: #888;
+            margin-top: 5px;
+        }
+        
+        footer {
+            text-align: center;
+            margin-top: 40px;
+            padding: 20px;
+            color: #666;
+            font-size: 14px;
+            border-top: 1px solid #eee;
+        }
+        
+        .note {
+            font-size: 13px;
+            color: #888;
+            margin-top: 10px;
+            font-style: italic;
+        }
+        
+        .additional-note {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .other-coverage-section {
+            margin-top: 30px;
+            margin-bottom: 30px;
+        }
+        
+        .other-coverage-section h2 {
+            color: #1a6dcc;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #1a6dcc;
+        }
+        
+        .coverage-item {
+            margin-bottom: 25px;
+        }
+        
+        .coverage-item h3 {
+            color: #1a6dcc;
+            margin-bottom: 10px;
+        }
+        
+        .coverage-item p {
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        
+        /* 调整最大口径公式样式 */
+        .max-coverage-formula {
+            font-size: 18px;
+            color: #444;
+            margin: 15px 0;
+            padding: 12px;
+            background-color: #f9f9f9;
+            border-left: 4px solid #1a6dcc;
+            border-radius: 4px;
+        }
+        
+        /* 调整说明部分样式 */
+        .sub-explanation {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .sub-explanation h3 {
+            font-size: 15px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+        
+        .coverage-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        
+        .coverage-table th, .coverage-table td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: center;
+        }
+        
+        .coverage-table th {
+            background-color: #f0f5ff;
+            font-weight: bold;
+        }
+        
+        .coverage-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        
+        /* 总人数标签样式 - 缩小尺寸 */
+        .campus-totals-container {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+            padding: 10px 0;
+            border-top: 1px solid #eee;
+        }
+        
+        .campus-total-item {
+            text-align: center;
+            padding: 8px 12px; /* 减小内边距 */
+            background-color: #f0f5ff;
+            border-radius: 6px; /* 减小圆角 */
+            min-width: 90px; /* 减小最小宽度 */
+        }
+        
+        .campus-name {
+            font-size: 14px; /* 减小字体大小 */
+            font-weight: bold;
+            color: #1a6dcc;
+            margin-bottom: 4px; /* 减小间距 */
+        }
+        
+        .campus-total {
+            font-size: 16px; /* 减小字体大小 */
+            font-weight: bold;
+            color: #0d4d9c;
+        }
+        
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .card {
+                padding: 15px;
+            }
+            
+            .chart-container {
+                height: 350px;
+            }
+            
+            .summary-cards {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .campus-totals-container {
+                flex-direction: column;
+                gap: 8px; /* 减小间距 */
+            }
+            
+            .campus-total-item {
+                min-width: auto; /* 移除最小宽度限制 */
+                width: 100%; /* 全宽显示 */
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <header>
+            <h1>学生数据看板（2025年11月）</h1>
+            <p class="description">基于注册学籍数据，展示各学院、年级、层次的学生分布情况</p>
+        </header>
+        
+        <div class="summary-cards">
+            <div class="summary-card">
+                <h3>在校生总数</h3>
+                <div class="number">23,024</div>
+                <div class="subtitle">注册学籍</div>
+            </div>
+            <!-- 调整顺序：本科学生放在高职学生前面 -->
+            <div class="summary-card">
+                <h3>本科学生</h3>
+                <div class="number">982</div>
+                <div class="subtitle">占比4.3%</div>
+            </div>
+            <div class="summary-card">
+                <h3>高职学生</h3>
+                <div class="number">20,242</div>
+                <div class="subtitle">占比87.9%</div>
+                <div class="additional-note">含在校社招生19人</div>
+            </div>
+            <div class="summary-card">
+                <h3>专升本学生</h3>
+                <div class="number">495</div>
+                <div class="subtitle">占比2.1%</div>
+            </div>
+            <div class="summary-card">
+                <h3>中职学生</h3>
+                <div class="number">1,305</div>
+                <div class="subtitle">占比5.7%</div>
+                <div class="additional-note">数据来源: 2025年10月中专部</div>
+            </div>
+        </div>
+        
+        <div class="dashboard-grid">
+            <!-- 各校区学生分布 -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">各校区学生分布</div>
+                    <button class="download-btn" onclick="downloadChart('chart2')">下载图表</button>
+                </div>
+                <div class="chart-container">
+                    <canvas id="chart2"></canvas>
+                </div>
+                <!-- 添加总人数容器 -->
+                <div class="campus-totals-container" id="campus-totals">
+                    <!-- 总人数将通过JavaScript动态添加 -->
+                </div>
+                <p class="note">展示各校区学生层次分布情况</p>
+            </div>
+            
+            <!-- 各学院学生分布 -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">各学院学生分布</div>
+                    <button class="download-btn" onclick="downloadChart('chart1')">下载图表</button>
+                </div>
+                <div class="chart-container">
+                    <canvas id="chart1"></canvas>
+                </div>
+                <p class="note">展示各学院学生总数分布情况</p>
+            </div>
+        </div>
+        
+        <!-- 详细数据表格 -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">分学院分年级在校生人数详细数据</div>
+                <div>
+                    <!-- 添加Excel下载按钮 -->
+                    <button class="download-btn excel-btn" onclick="downloadExcel()">下载Excel</button>
+                </div>
+            </div>
+            <table class="data-table" id="detailed-table">
+                <thead>
+                    <tr>
+                        <th>学院</th>
+                        <th>本科2025级</th>
+                        <th>高职2023级</th>
+                        <th>高职2024级</th>
+                        <th>高职2025级</th>
+                        <th>高职小计</th>
+                        <th>专升本2024级</th>
+                        <th>专升本2025级</th>
+                        <th>专升本小计</th>
+                        <th>学院总计</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>智能制造学院</td>
+                        <td>295</td>
+                        <td>931</td>
+                        <td>911</td>
+                        <td>584</td>
+                        <td>2426</td>
+                        <td>51</td>
+                        <td>112</td>
+                        <td>163</td>
+                        <td>2884</td>
+                    </tr>
+                    <tr>
+                        <td>汽车工程学院</td>
+                        <td>146</td>
+                        <td>573</td>
+                        <td>727</td>
+                        <td>634</td>
+                        <td>1934</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>2080</td>
+                    </tr>
+                    <tr>
+                        <td>计算机与信息技术学院</td>
+                        <td>197</td>
+                        <td>799</td>
+                        <td>659</td>
+                        <td>680</td>
+                        <td>2138</td>
+                        <td>73</td>
+                        <td>82</td>
+                        <td>155</td>
+                        <td>2490</td>
+                    </tr>
+                    <tr>
+                        <td>建筑工程学院</td>
+                        <td>0</td>
+                        <td>422</td>
+                        <td>463</td>
+                        <td>582</td>
+                        <td>1467</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>1467</td>
+                    </tr>
+                    <tr>
+                        <td>环境与生命健康学院</td>
+                        <td>146</td>
+                        <td>452</td>
+                        <td>352</td>
+                        <td>460</td>
+                        <td>1264</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>1410</td>
+                    </tr>
+                    <tr>
+                        <td>能源动力与安全学院</td>
+                        <td>0</td>
+                        <td>458</td>
+                        <td>320</td>
+                        <td>597</td>
+                        <td>1375</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>1375</td>
+                    </tr>
+                    <tr>
+                        <td>轨道交通学院</td>
+                        <td>0</td>
+                        <td>570</td>
+                        <td>587</td>
+                        <td>658</td>
+                        <td>1815</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>1815</td>
+                    </tr>
+                    <tr>
+                        <td>现代服装学院</td>
+                        <td>0</td>
+                        <td>291</td>
+                        <td>245</td>
+                        <td>456</td>
+                        <td>992</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>992</td>
+                    </tr>
+                    <tr>
+                        <td>现代商务学院</td>
+                        <td>198</td>
+                        <td>597</td>
+                        <td>506</td>
+                        <td>610</td>
+                        <td>1713</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>1911</td>
+                    </tr>
+                    <tr>
+                        <td>智慧财经学院</td>
+                        <td>0</td>
+                        <td>373</td>
+                        <td>433</td>
+                        <td>417</td>
+                        <td>1223</td>
+                        <td>54</td>
+                        <td>0</td>
+                        <td>54</td>
+                        <td>1277</td>
+                    </tr>
+                    <tr>
+                        <td>公共管理学院</td>
+                        <td>0</td>
+                        <td>200</td>
+                        <td>200</td>
+                        <td>413</td>
+                        <td>813</td>
+                        <td>56</td>
+                        <td>67</td>
+                        <td>123</td>
+                        <td>936</td>
+                    </tr>
+                    <tr>
+                        <td>艺术与创意学院</td>
+                        <td>0</td>
+                        <td>485</td>
+                        <td>419</td>
+                        <td>454</td>
+                        <td>1358</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>1358</td>
+                    </tr>
+                    <tr>
+                        <td>文化与旅游学院</td>
+                        <td>0</td>
+                        <td>424</td>
+                        <td>311</td>
+                        <td>473</td>
+                        <td>1208</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>1208</td>
+                    </tr>
+                    <tr>
+                        <td>体育健康学院</td>
+                        <td>0</td>
+                        <td>50</td>
+                        <td>62</td>
+                        <td>66</td>
+                        <td>178</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>178</td>
+                    </tr>
+                    <tr>
+                        <td>马克思主义学院</td>
+                        <td>0</td>
+                        <td>50</td>
+                        <td>59</td>
+                        <td>60</td>
+                        <td>169</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>169</td>
+                    </tr>
+                    <tr>
+                        <td>外国语学院</td>
+                        <td>0</td>
+                        <td>59</td>
+                        <td>52</td>
+                        <td>58</td>
+                        <td>169</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>0</td>
+                        <td>169</td>
+                    </tr>
+                    <tr>
+                        <td><strong>总计</strong></td>
+                        <td><strong>982</strong></td>
+                        <td><strong>6734</strong></td>
+                        <td><strong>6306</strong></td>
+                        <td><strong>7202</strong></td>
+                        <td><strong>20242</strong></td>
+                        <td><strong>234</strong></td>
+                        <td><strong>261</strong></td>
+                        <td><strong>495</strong></td>
+                        <td><strong>21719</strong></td>
+                    </tr>
+                </tbody>
+            </table>
+            <p class="note">统计口径为注册学籍，不包含保留学籍休学，不包含延期毕业社招生。不包含高职专业学院。</p>
+        </div>
+        
+        <!-- 其他口径部分 -->
+        <div class="card other-coverage-section">
+            <div class="card-header">
+                <div class="card-title">其他口径</div>
+            </div>
+            
+            <div class="coverage-item">
+                <!-- 修改1：将"在籍学生（学信网）"改为"安职大在籍学生（学信网）" -->
+                <h3>1. 安职大在籍学生（学信网）</h3>
+                <!-- 替换为表格形式展示 -->
+                <table class="coverage-table">
+                    <thead>
+                        <tr>
+                            <th>层次</th>
+                            <th>注册学籍</th>
+                            <th>保留学籍</th>
+                            <th>休学</th>
+                            <th>小计</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>本科</td>
+                            <td>982</td>
+                            <td>0</td>
+                            <td>0</td>
+                            <td>982</td>
+                        </tr>
+                        <tr>
+                            <td>专科</td>
+                            <td>20406</td>
+                            <td>198</td>
+                            <td>172</td>
+                            <td>20776</td>
+                        </tr>
+                        <tr>
+                            <td><strong>合计：</strong></td>
+                            <td><strong>21388</strong></td>
+                            <td><strong>198</strong></td>
+                            <td><strong>172</strong></td>
+                            <td><strong>21758</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="coverage-item">
+                <h3>2. 最大口径</h3>
+                <!-- 使用特殊样式类使公式稍微大一点但不醒目 -->
+                <div class="max-coverage-formula">
+                    本科982人 + 高职20776人 + 专升本495人 + 中职1305人 + 留学生19人 = <strong>23577人</strong>
+                </div>
+            </div>
+            
+            <!-- 使用特殊样式类使说明部分小一点不突出 -->
+            <div class="coverage-item sub-explanation">
+                <h3>说明：高职20776人构成</h3>
+                <table class="coverage-table">
+                    <thead>
+                        <tr>
+                            <th>学籍状态</th>
+                            <!-- 修改2：将"普社招生"改为"普招生" -->
+                            <th>普招生</th>
+                            <th>社招生</th>
+                            <th>高职专业学院</th>
+                            <th>总计</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>注册学籍</td>
+                            <td>20223</td>
+                            <td>99</td>
+                            <td>84</td>
+                            <td>20406</td>
+                        </tr>
+                        <tr>
+                            <td>保留学籍</td>
+                            <td>162</td>
+                            <td>36</td>
+                            <td>0</td>
+                            <td>198</td>
+                        </tr>
+                        <tr>
+                            <td>休学</td>
+                            <td>171</td>
+                            <td>1</td>
+                            <td>0</td>
+                            <td>172</td>
+                        </tr>
+                        <tr>
+                            <td><strong>总计</strong></td>
+                            <td><strong>20556</strong></td>
+                            <td><strong>136</strong></td>
+                            <td><strong>84</strong></td>
+                            <td><strong>20776</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <footer>
+            <p>数据更新时间：2025年11月</p>
+            <p>© 2025 学生数据看板 | 基于注册学籍数据</p>
+        </footer>
+    </div>
+
+    <script>
+        // 注册数据标签插件
+        Chart.register(ChartDataLabels);
+        
+        // 图表数据
+        const collegeData = {
+            labels: ['智能制造学院', '汽车工程学院', '计算机与信息技术学院', '建筑工程学院', '环境与生命健康学院', 
+                    '能源动力与安全学院', '轨道交通学院', '现代服装学院', '现代商务学院', '智慧财经学院', 
+                    '公共管理学院', '艺术与创意学院', '文化与旅游学院', '体育健康学院', '马克思主义学院', 
+                    '外国语学院'],
+            datasets: [{
+                label: '学生总数',
+                data: [2884, 2080, 2490, 1467, 1410, 1375, 1815, 992, 1911, 1277, 936, 1358, 1208, 178, 169, 169],
+                backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                borderColor: 'rgba(54, 162, 235, 1)',
+                borderWidth: 1
+            }]
+        };
+        
+        // 校区数据
+        const campusData = {
+            labels: ['北园', '东园', '西园'],
+            datasets: [
+                {
+                    label: '本科',
+                    data: [982, 0, 0],
+                    backgroundColor: 'rgba(255, 99, 132, 0.7)'
+                },
+                {
+                    label: '高职',
+                    data: [17052, 1815, 1375],
+                    backgroundColor: 'rgba(54, 162, 235, 0.7)'
+                },
+                {
+                    label: '中职',
+                    data: [0, 719, 586],
+                    backgroundColor: 'rgba(255, 205, 86, 0.7)'
+                },
+                {
+                    label: '专升本',
+                    data: [495, 0, 0],
+                    backgroundColor: 'rgba(75, 192, 192, 0.7)'
+                }
+            ]
+        };
+        
+        // 计算每个校区的总人数
+        const campusTotals = campusData.labels.map((_, index) => {
+            return campusData.datasets.reduce((sum, dataset) => sum + dataset.data[index], 0);
+        });
+        
+        // 初始化图表
+        window.onload = function() {
+            // 各学院学生分布
+            const ctx1 = document.getElementById('chart1').getContext('2d');
+            new Chart(ctx1, {
+                type: 'bar',
+                data: collegeData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: '各学院学生总数分布'
+                        },
+                        datalabels: {
+                            anchor: 'end',
+                            align: 'top',
+                            formatter: function(value) {
+                                return value;
+                            },
+                            color: '#333',
+                            font: {
+                                weight: 'bold'
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '学生人数'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // 各校区学生分布
+            const ctx2 = document.getElementById('chart2').getContext('2d');
+            new Chart(ctx2, {
+                type: 'bar',
+                data: campusData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: '各校区学生层次分布'
+                        },
+                        datalabels: {
+                            anchor: 'center',
+                            align: 'center',
+                            formatter: function(value) {
+                                return value > 0 ? value : '';
+                            },
+                            color: '#333',
+                            font: {
+                                weight: 'bold'
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: true,
+                            ticks: {
+                                padding: 10
+                            }
+                        },
+                        y: {
+                            stacked: true,
+                            title: {
+                                display: true,
+                                text: '学生人数'
+                            },
+                            // 保持y轴比例不变
+                            suggestedMax: Math.max(...campusTotals) * 1.1
+                        }
+                    }
+                }
+            });
+            
+            // 添加总人数到页面底部
+            const campusTotalsContainer = document.getElementById('campus-totals');
+            campusData.labels.forEach((campus, index) => {
+                const totalItem = document.createElement('div');
+                totalItem.className = 'campus-total-item';
+                totalItem.innerHTML = `
+                    <div class="campus-name">${campus}</div>
+                    <div class="campus-total">${campusTotals[index].toLocaleString()}人</div>
+                `;
+                campusTotalsContainer.appendChild(totalItem);
+            });
+        };
+        
+        // 下载图表功能
+        function downloadChart(chartId) {
+            const chartElement = document.getElementById(chartId);
+            html2canvas(chartElement).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `${chartId}-chart.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            });
+        }
+        
+        // 下载Excel功能
+        function downloadExcel() {
+            // 获取表格元素
+            const table = document.getElementById('detailed-table');
+            
+            // 创建工作簿
+            const wb = XLSX.utils.book_new();
+            
+            // 从表格数据创建工作表
+            const ws = XLSX.utils.table_to_sheet(table);
+            
+            // 将工作表添加到工作簿
+            XLSX.utils.book_append_sheet(wb, ws, "学生数据");
+            
+            // 生成Excel文件并下载
+            XLSX.writeFile(wb, "分学院分年级在校生人数详细数据.xlsx");
+        }
+    </script>
+</body>
+</html>
